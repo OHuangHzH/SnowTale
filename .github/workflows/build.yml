@@ -17,9 +17,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 临时诊断用：确认 Actions 本身可用（ubuntu runner 秒级分配）
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "actions ok"
+
   build:
     name: SnowTale.app + SnowTale.dmg
-    runs-on: macos-15 # 自带 Xcode 16.x / Swift 6，无需 xcode-select --install
+    runs-on: macos-latest # 自带 Xcode / Swift，无需 xcode-select --install
     timeout-minutes: 30
 
     steps:
