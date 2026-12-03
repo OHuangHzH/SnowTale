@@ -3,12 +3,16 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-APP_SRC="$HOME/Applications/SnowTale.app"
+# 用法：
+#   bash make-dmg.sh [SnowTale.app 路径]
+#   HEADLESS=1 bash make-dmg.sh [SnowTale.app 路径]   # CI / 无 Finder 会话环境，跳过布局脚本
+APP_SRC="${1:-$HOME/Applications/SnowTale.app}"
 if [ ! -d "$APP_SRC" ]; then
     echo "错误：未找到 $APP_SRC，请先运行 ./make-app.sh"
     exit 1
 fi
 
+HEADLESS="${HEADLESS:-0}"
 VOL_NAME="SnowTale"
 DMG_FINAL="$(pwd)/SnowTale.dmg"
 RW_DMG="/tmp/SnowTale_rw.dmg"
@@ -144,9 +148,20 @@ NSGraphicsContext.restoreGraphicsState()
 try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: outPath))
 SWIFT
 
-cp "$BG_PNG" "$STAGING/.background/bg.png"
 cp -R "$APP_SRC" "$STAGING/SnowTale.app"
 ln -s /Applications "$STAGING/Applications"
+
+# 无头环境（GitHub Actions 等）：Finder 不一定可用，AppleScript 布局会失败，直接生成压缩只读镜像
+if [ "$HEADLESS" = "1" ]; then
+    echo "❄︎ HEADLESS=1：跳过 Finder 布局脚本，直接生成压缩 DMG"
+    hdiutil create -srcfolder "$STAGING" -volname "$VOL_NAME" -fs HFS+ \
+        -format UDZO -imagekey zlib-level=9 -o "$DMG_FINAL" >/dev/null
+    rm -rf "$STAGING" "$BG_PNG"
+    echo "❄︎ 已生成 Mac 安装包：$DMG_FINAL ($(du -h "$DMG_FINAL" | awk '{print $1}'))"
+    exit 0
+fi
+
+cp "$BG_PNG" "$STAGING/.background/bg.png"
 
 # 2. 先卸载残留同名挂载卷，再创建可读写临时 DMG 并用 Finder 设置窗口布局与拖拽指引背景
 for v in /Volumes/${VOL_NAME}*; do
